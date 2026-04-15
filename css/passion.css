@@ -1,0 +1,270 @@
+/* passion.css — Custom stylesheet for Chess passion page (no Bootstrap) */
+
+/* =====================
+   1. BODY & GLOBAL
+   ===================== */
+body {
+    background-color: #1a1a2e;
+    font-family: 'Georgia', 'Times New Roman', serif;
+    color: #e8e0d0;
+    margin: 0;
+    padding: 0;
+    line-height: 1.6;
+}
+
+/* =====================
+   2. TOP NAVIGATION
+   ===================== */
+#scratch-nav {
+    background-color: #0f3460;
+    padding: 14px 0;
+    text-align: center;
+    border-bottom: 2px solid #c9a84c;
+}
+
+#scratch-nav a {
+    color: #c9a84c;
+    text-decoration: none;
+    margin: 0 22px;
+    font-family: 'Arial', 'Helvetica', sans-serif;
+    font-size: 0.88em;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+}
+
+#scratch-nav a:hover {
+    color: #ffffff;
+}
+
+/* =====================
+   3. PAGE HEADER
+   ===================== */
+#page-header {
+    background-color: #16213e;
+    text-align: center;
+    padding: 70px 20px 60px;
+    border-bottom: 3px solid #c9a84c;
+}
+
+#page-header h1 {
+    font-family: 'Palatino Linotype', 'Book Antiqua', Palatino, serif;
+    font-size: 3.2em;
+    color: #c9a84c;
+    margin: 0 0 12px 0;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+}
+
+#page-header .subtitle {
+    font-family: 'Georgia', serif;
+    font-size: 1.15em;
+    color: #a09080;
+    font-style: italic;
+    margin: 0;
+}
+
+/* =====================
+   4. ANCHOR NAV BAR
+   ===================== */
+#anchor-nav {
+    background-color: #16213e;
+    padding: 13px 20px;
+    text-align: center;
+    border-bottom: 1px solid #2a3a5e;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+}
+
+#anchor-nav a {
+    color: #c9a84c;
+    margin: 0 16px;
+    text-decoration: none;
+    font-family: 'Arial', sans-serif;
+    font-size: 0.85em;
+    letter-spacing: 0.5px;
+}
+
+#anchor-nav a:hover {
+    color: #fff;
+    text-decoration: underline;
+}
+
+/* =====================
+   5. MAIN CONTENT WRAPPER (div)
+   ===================== */
+#main-content {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 10px 24px 40px;
+}
+
+/* =====================
+   6. CONTENT SECTION CARDS (div)
+   ===================== */
+.content-section {
+    background-color: #16213e;
+    border-left: 4px solid #c9a84c;
+    padding: 32px 38px;
+    margin: 32px 0;
+    border-radius: 4px;
+}
+
+.content-section h2 {
+    font-family: 'Palatino Linotype', 'Book Antiqua', Palatino, serif;
+    color: #c9a84c;
+    font-size: 1.75em;
+    margin-top: 0;
+    margin-bottom: 16px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #2a3a5e;
+    letter-spacing: 1px;
+}
+
+.content-section p {
+    color: #d0c8b8;
+    font-size: 1.05em;
+    line-height: 1.85;
+    margin-bottom: 14px;
+}
+
+/* =====================
+   7. LISTS (nested)
+   ===================== */
+.content-section ol {
+    color: #d0c8b8;
+    font-size: 1.05em;
+    line-height: 2.2;
+    padding-left: 22px;
+}
+
+.content-section ol > li {
+    font-weight: bold;
+    color: #e8e0d0;
+}
+
+.content-section ol ul {
+    font-weight: normal;
+    color: #a8c4b8;
+    font-size: 0.97em;
+    line-height: 1.9;
+    list-style-type: disc;
+    margin-top: 4px;
+    margin-bottom: 8px;
+    padding-left: 20px;
+}
+
+/* =====================
+   8. IMAGE SECTION (div)
+   ===================== */
+#image-section {
+    text-align: center;
+    margin: 32px 0;
+}
+
+#image-section img {
+    max-width: 100%;
+    width: 780px;
+    border: 3px solid #c9a84c;
+    border-radius: 4px;
+    display: block;
+    margin: 0 auto;
+}
+
+#image-section .caption {
+    font-size: 0.88em;
+    color: #706858;
+    font-style: italic;
+    margin-top: 10px;
+    font-family: 'Georgia', serif;
+}
+
+/* =====================
+   9. VIDEO WRAPPER
+   ===================== */
+.video-wrapper {
+    position: relative;
+    padding-bottom: 56.25%;
+    height: 0;
+    overflow: hidden;
+    margin-top: 16px;
+    border: 2px solid #2a3a5e;
+    border-radius: 4px;
+}
+
+.video-wrapper iframe {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    border: none;
+}
+
+/* =====================
+   10. TABLEAU SECTION
+   ===================== */
+#tableau-section {
+    background-color: #16213e;
+    border-left: 4px solid #c9a84c;
+    padding: 32px 38px;
+    margin: 32px 0;
+    border-radius: 4px;
+}
+
+#tableau-section h2 {
+    font-family: 'Palatino Linotype', 'Book Antiqua', Palatino, serif;
+    color: #c9a84c;
+    font-size: 1.75em;
+    margin-top: 0;
+    margin-bottom: 16px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #2a3a5e;
+    letter-spacing: 1px;
+}
+
+#tableau-section p {
+    color: #d0c8b8;
+    font-size: 1.05em;
+    line-height: 1.85;
+}
+
+/* =====================
+   11. FOOTER
+   ===================== */
+#page-footer {
+    background-color: #0f3460;
+    text-align: center;
+    padding: 32px 20px;
+    margin-top: 50px;
+    border-top: 3px solid #c9a84c;
+}
+
+#page-footer p {
+    color: #706858;
+    font-family: 'Arial', sans-serif;
+    font-size: 0.88em;
+    margin: 6px 0;
+}
+
+#page-footer a {
+    color: #c9a84c;
+    text-decoration: none;
+}
+
+#page-footer a:hover {
+    text-decoration: underline;
+}
+
+/* =====================
+   12. BLOCKQUOTE
+   ===================== */
+blockquote {
+    border-left: 3px solid #c9a84c;
+    margin: 18px 0;
+    padding: 10px 20px;
+    background-color: #1a2a3e;
+    font-style: italic;
+    color: #a09080;
+    font-size: 1.1em;
+}

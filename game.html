@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+        <meta name="description" content="" />
+        <meta name="author" content="" />
+        <title>Sky World - 3D Flight Combat</title>
+        <link rel="icon" type="image/x-icon" href="assets/favicon.ico" />
+        <script src="https://use.fontawesome.com/releases/v6.3.0/js/all.js" crossorigin="anonymous"></script>
+        <link href="https://fonts.googleapis.com/css?family=Lora:400,700,400italic,700italic" rel="stylesheet" type="text/css" />
+        <link href="https://fonts.googleapis.com/css?family=Open+Sans:300italic,400italic,600italic,700italic,800italic,400,300,600,700,800" rel="stylesheet" type="text/css" />
+        <link href="css/styles.css" rel="stylesheet" />
+
+        <style>
+            html, body { overflow-x: hidden; }
+
+            #game-wrapper {
+                position: relative;
+                width: 100%;
+                height: calc(100vh - 70px);
+                min-height: 480px;
+                background: #87CEEB;
+                overflow: hidden;
+                cursor: crosshair;
+                user-select: none;
+                display: block;
+            }
+
+            #game-wrapper canvas {
+                display: block;
+                width: 100% !important;
+                height: 100% !important;
+            }
+
+            /* ── Damage overlay ── */
+            #damage-overlay {
+                position: absolute;
+                inset: 0;
+                background: red;
+                opacity: 0;
+                pointer-events: none;
+                z-index: 15;
+            }
+
+            /* ── Death screen ── */
+            #death-screen {
+                position: absolute;
+                inset: 0;
+                background: rgba(160, 0, 0, 0.96);
+                display: none;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                z-index: 20;
+                color: #fff;
+                font-family: 'Courier New', monospace;
+            }
+            #death-screen h2 {
+                font-size: 52px;
+                font-weight: bold;
+                letter-spacing: 6px;
+                text-shadow: 0 0 40px rgba(255, 80, 80, 0.9);
+                margin: 0;
+            }
+            #death-countdown {
+                font-size: 22px;
+                margin-top: 18px;
+                opacity: 0.85;
+            }
+
+            /* ── HUD ── */
+            #game-hud {
+                position: absolute;
+                top: 14px;
+                left: 16px;
+                color: #00ff88;
+                font-family: 'Courier New', monospace;
+                font-size: 15px;
+                text-shadow: 0 0 8px #00ff88;
+                pointer-events: none;
+                line-height: 1.9;
+                z-index: 10;
+            }
+
+            #health-bar-wrap {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                margin-top: 2px;
+            }
+            #health-bar-bg {
+                width: 130px;
+                height: 10px;
+                background: rgba(0,0,0,0.45);
+                border: 1px solid #00ff88;
+                border-radius: 5px;
+                overflow: hidden;
+            }
+            #health-fill {
+                height: 100%;
+                width: 100%;
+                background: #00ff44;
+                border-radius: 5px;
+                transition: width 0.12s, background 0.25s;
+            }
+
+            /* ── Crosshair ── */
+            #game-crosshair {
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                color: rgba(255,255,255,0.85);
+                font-size: 24px;
+                pointer-events: none;
+                z-index: 10;
+                font-weight: bold;
+            }
+
+            /* ── Barrel roll button ── */
+            #barrel-roll-btn {
+                position: absolute;
+                bottom: 20px;
+                left: 50%;
+                transform: translateX(-50%);
+                padding: 10px 30px;
+                background: rgba(0, 150, 215, 0.75);
+                color: #fff;
+                border: 2px solid rgba(0, 220, 255, 0.9);
+                border-radius: 8px;
+                font-family: 'Courier New', monospace;
+                font-size: 15px;
+                font-weight: bold;
+                cursor: pointer;
+                z-index: 10;
+                text-shadow: 0 0 8px cyan;
+                box-shadow: 0 0 18px rgba(0, 200, 255, 0.4);
+                letter-spacing: 1px;
+                transition: background 0.1s, box-shadow 0.1s, opacity 0.15s;
+            }
+            #barrel-roll-btn:hover {
+                background: rgba(0, 200, 255, 0.9);
+                box-shadow: 0 0 28px rgba(0, 200, 255, 0.8);
+            }
+            #barrel-roll-btn.on-cooldown {
+                opacity: 0.45;
+                cursor: default;
+            }
+
+            /* ── Controls hint ── */
+            #game-controls-hint {
+                position: absolute;
+                bottom: 14px;
+                right: 16px;
+                color: rgba(255,255,255,0.6);
+                font-family: 'Courier New', monospace;
+                font-size: 12px;
+                text-align: right;
+                pointer-events: none;
+                line-height: 1.8;
+                z-index: 10;
+            }
+        </style>
+    </head>
+    <body>
+        <!-- Navigation -->
+        <nav class="navbar navbar-expand-lg navbar-light" id="mainNav">
+            <div class="container px-4 px-lg-5">
+                <a class="navbar-brand" href="index.html">Kai Rinne</a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarResponsive" aria-controls="navbarResponsive" aria-expanded="false" aria-label="Toggle navigation">
+                    Menu <i class="fas fa-bars"></i>
+                </button>
+                <div class="collapse navbar-collapse" id="navbarResponsive">
+                    <ul class="navbar-nav ms-auto py-4 py-lg-0">
+                        <li class="nav-item"><a class="nav-link px-lg-3 py-3 py-lg-4" href="index.html">Home</a></li>
+                        <li class="nav-item"><a class="nav-link px-lg-3 py-3 py-lg-4" href="about.html">About</a></li>
+                        <li class="nav-item"><a class="nav-link px-lg-3 py-3 py-lg-4" href="game.html">Game</a></li>
+                        <li class="nav-item"><a class="nav-link px-lg-3 py-3 py-lg-4" href="passion.html">Chess</a></li>
+                        <li class="nav-item"><a class="nav-link px-lg-3 py-3 py-lg-4" href="game2.html">Game 2</a></li>
+                    </ul>
+                </div>
+            </div>
+        </nav>
+
+        <!-- ═══════════════ GAME ═══════════════ -->
+        <div id="game-wrapper">
+
+            <!-- Red damage overlay (opacity driven by JS) -->
+            <div id="damage-overlay"></div>
+
+            <!-- Death screen -->
+            <div id="death-screen">
+                <h2>SHOT DOWN</h2>
+                <div id="death-countdown">Respawning in 3...</div>
+            </div>
+
+            <!-- HUD -->
+            <div id="game-hud">
+                <div id="hud-score">SCORE: 0</div>
+                <div id="hud-kills">KILLS: 0</div>
+                <div id="hud-speed">SPEED: 60</div>
+                <div id="hud-alt">ALT: 150m</div>
+                <div id="hud-bots">BOTS: 4</div>
+                <div id="health-bar-wrap">
+                    <span>HP</span>
+                    <div id="health-bar-bg"><div id="health-fill"></div></div>
+                </div>
+            </div>
+
+            <div id="game-crosshair">+</div>
+
+            <!-- Barrel roll button -->
+            <button id="barrel-roll-btn">BARREL ROLL [B]</button>
+
+            <div id="game-controls-hint">
+                W / S &mdash; Pitch Down / Up<br>
+                A / D &mdash; Bank Left / Right<br>
+                Q / E &mdash; Yaw Left / Right<br>
+                SPACE &mdash; Fire<br>
+                B &mdash; Barrel Roll<br>
+                SHIFT &mdash; Boost
+            </div>
+        </div>
+        <!-- ════════════ END GAME ════════════ -->
+
+        <!-- Article text below the game (scrollable) -->
+        <article class="mb-4 mt-4">
+            <div class="container px-4 px-lg-5">
+                <div class="row gx-4 gx-lg-5 justify-content-center">
+                    <div class="col-md-10 col-lg-8 col-xl-7">
+                        <h2 class="section-heading">Sky World — 3D Flight Combat</h2>
+                        <p>A fully playable arcade flight shooter built in a single HTML file using <a href="https://threejs.org/" target="_blank">Three.js</a>. Dogfight enemy planes, nail a barrel roll to dodge incoming fire, and rack up kills.</p>
+                        <p>The plane model is assembled from geometric primitives. Banking with A/D leans the plane without turning — use Q/E to yaw. W pitches the nose down; S pitches up. Hold SHIFT to boost.</p>
+                        <blockquote class="blockquote">The best flight model for a browser game is the one that <em>feels</em> right, not the one that is physically correct.</blockquote>
+                        <p>Enemy bots fly real airplane models, track and lead your position, and immediately respawn when shot down. Take too many hits and the screen bleeds red until you black out — then a short cooldown before you're back in the fight.</p>
+                    </div>
+                </div>
+            </div>
+        </article>
+
+        <!-- Footer -->
+        <footer class="border-top">
+            <div class="container px-4 px-lg-5">
+                <div class="row gx-4 gx-lg-5 justify-content-center">
+                    <div class="col-md-10 col-lg-8 col-xl-7">
+                        <ul class="list-inline text-center"></ul>
+                        <div class="small text-center text-muted fst-italic">Copyright &copy; Kai Rinne 2024</div>
+                    </div>
+                </div>
+            </div>
+        </footer>
+
+        <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js"></script>
+        <script src="js/scripts.js"></script>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+
+        <script>
+        // ═══════════════════════════════════════════════════════
+        //  SKY WORLD — 3D Flight Combat (Three.js r134)
+        // ═══════════════════════════════════════════════════════
+        (function () {
+
+            // ── DOM refs ──────────────────────────────────────
+            const wrapper        = document.getElementById('game-wrapper');
+            const hudScore       = document.getElementById('hud-score');
+            const hudKills       = document.getElementById('hud-kills');
+            const hudSpeed       = document.getElementById('hud-speed');
+            const hudAlt         = document.getElementById('hud-alt');
+            const hudBots        = document.getElementById('hud-bots');
+            const healthFill     = document.getElementById('health-fill');
+            const damageOverlay  = document.getElementById('damage-overlay');
+            const deathScreen    = document.getElementById('death-screen');
+            const deathCountdown = document.getElementById('death-countdown');
+            const barrelBtn      = document.getElementById('barrel-roll-btn');
+
+            // ── Renderer ──────────────────────────────────────
+            const renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            wrapper.appendChild(renderer.domElement);
+
+            function resize() {
+                const w = wrapper.clientWidth, h = wrapper.clientHeight;
+                renderer.setSize(w, h, false);
+                camera.aspect = w / h;
+                camera.updateProjectionMatrix();
+            }
+            window.addEventListener('resize', resize);
+
+            // ── Scene ─────────────────────────────────────────
+            const scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87CEEB);
+            scene.fog = new THREE.Fog(0x87CEEB, 400, 3000);
+
+            // ── Camera ────────────────────────────────────────
+            const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 10000);
+            // Planes face +Z; Three.js cameras look -Z, so we flip 180° Y when copying plane quat.
+            const FLIP_Y = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0), Math.PI);
+            resize();
+
+            // ── Lighting ──────────────────────────────────────
+            scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+            const sun = new THREE.DirectionalLight(0xffd590, 1.1);
+            sun.position.set(500, 800, 200);
+            sun.castShadow = true;
+            scene.add(sun);
+
+            // ── Ground ────────────────────────────────────────
+            scene.add(new THREE.GridHelper(5000, 100, 0x00aa44, 0x004422));
+            const ground = new THREE.Mesh(
+                new THREE.PlaneGeometry(5000, 5000),
+                new THREE.MeshLambertMaterial({ color: 0x1a4a1a })
+            );
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            scene.add(ground);
+
+            // ── Clouds ────────────────────────────────────────
+            const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.88 });
+            function makeCloud(x, y, z) {
+                const g = new THREE.Group();
+                [
+                    [[20,11,13],[0,0,0]],
+                    [[13,9,11],[16,2,0]],
+                    [[13,9,11],[-16,2,0]],
+                    [[11,8,9],[0,8,0]],
+                ].forEach(([s,p]) => {
+                    const m = new THREE.Mesh(new THREE.SphereGeometry(1,7,6), cloudMat);
+                    m.scale.set(...s); m.position.set(...p); g.add(m);
+                });
+                g.position.set(x, y, z);
+                return g;
+            }
+            for (let i = 0; i < 70; i++) {
+                scene.add(makeCloud(
+                    (Math.random()-0.5)*4000,
+                    130 + Math.random()*280,
+                    (Math.random()-0.5)*4000
+                ));
+            }
+
+            // ── Plane builder (player + bots share this) ──────
+            // Nose points in +Z direction.
+            function buildPlane(bodyColor, accentColor) {
+                const g       = new THREE.Group();
+                const matBody = new THREE.MeshLambertMaterial({ color: bodyColor });
+                const matDark = new THREE.MeshLambertMaterial({ color: accentColor });
+                const matGlass = new THREE.MeshLambertMaterial({ color: 0x88ccff, transparent: true, opacity: 0.7 });
+                const matDkGray = new THREE.MeshLambertMaterial({ color: 0x333333 });
+
+                // Fuselage
+                const body = new THREE.Mesh(new THREE.BoxGeometry(1.2,1,6), matBody);
+                body.castShadow = true; g.add(body);
+
+                // Main wings
+                const wings = new THREE.Mesh(new THREE.BoxGeometry(13, 0.28, 3), matDark);
+                wings.position.set(0,-0.1,0.5); g.add(wings);
+
+                // Horizontal stabiliser
+                const tailH = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.25, 1.6), matDark);
+                tailH.position.set(0,0,-2.6); g.add(tailH);
+
+                // Vertical fin
+                const tailV = new THREE.Mesh(new THREE.BoxGeometry(0.25, 2, 1.6), matDark);
+                tailV.position.set(0,1.0,-2.6); g.add(tailV);
+
+                // Nose cone — tip at +Z
+                const nose = new THREE.Mesh(new THREE.ConeGeometry(0.55, 2.2, 8), matBody);
+                nose.rotation.x = Math.PI/2;
+                nose.position.set(0,0,3.9); g.add(nose);
+
+                // Cockpit
+                const cockpit = new THREE.Mesh(new THREE.SphereGeometry(0.5,8,6), matGlass);
+                cockpit.scale.set(1,0.68,1.2);
+                cockpit.position.set(0,0.56,1.5); g.add(cockpit);
+
+                // Engine pods
+                [-3.2, 3.2].forEach(x => {
+                    const eng = new THREE.Mesh(new THREE.CylinderGeometry(0.33,0.33,1.6,8), matDkGray);
+                    eng.rotation.x = Math.PI/2;
+                    eng.position.set(x,-0.28,1.0); g.add(eng);
+                });
+
+                return g;
+            }
+
+            // ── Player plane ──────────────────────────────────
+            const plane = buildPlane(0x2266cc, 0x1a55bb);
+            plane.position.set(0, 150, 0);
+            scene.add(plane);
+
+            // ── Player state ──────────────────────────────────
+            let playerHP        = 100;
+            let isDead          = false;
+            let deathTimer      = 0;
+            const DEATH_COOLDOWN = 3.0;
+
+            let damageFlash      = 0;    // seconds of extra flash remaining
+            const DAMAGE_FLASH_DUR = 0.25;
+
+            let barrelRolling   = false;
+            let barrelRollElapsed = 0;
+            let barrelRollDir   = 1;    //  1 = right,  -1 = left
+            const BARREL_ROLL_DUR = 0.75; // seconds for one full roll
+            let barrelCooldown  = 0;    // seconds until next barrel roll allowed
+
+            // ── Bot planes ────────────────────────────────────
+            // Each bot: { mesh, hp, fireCooldown, speed, aimRate, dead, respawnTimer }
+            const BOT_SPECS = [
+                { body: 0xcc2222, accent: 0x881111, speed: 50, aimRate: 0.028, firePeriod: 55 },
+                { body: 0xcc7700, accent: 0x884400, speed: 55, aimRate: 0.030, firePeriod: 50 },
+                { body: 0x9922cc, accent: 0x551188, speed: 48, aimRate: 0.025, firePeriod: 60 },
+                { body: 0x22aacc, accent: 0x116688, speed: 53, aimRate: 0.032, firePeriod: 45 },
+            ];
+            const bots = [];
+            const BOT_COUNT = BOT_SPECS.length;
+            const lookDummy = new THREE.Object3D(); // reusable for lookAt math
+
+            function spawnBot(specIndex) {
+                const s = BOT_SPECS[specIndex % BOT_SPECS.length];
+                const mesh = buildPlane(s.body, s.accent);
+                const ang  = Math.random() * Math.PI * 2;
+                const dist = 250 + Math.random() * 350;
+                mesh.position.set(
+                    plane.position.x + Math.cos(ang) * dist,
+                    80 + Math.random() * 180,
+                    plane.position.z + Math.sin(ang) * dist
+                );
+                mesh.rotation.y = ang + Math.PI; // face roughly toward origin
+                scene.add(mesh);
+                bots.push({
+                    mesh,
+                    specIndex: specIndex % BOT_SPECS.length,
+                    hp:           3,
+                    fireCooldown: 30 + Math.floor(Math.random() * 60),
+                    speed:        s.speed,
+                    aimRate:      s.aimRate,
+                    firePeriod:   s.firePeriod,
+                    dead:         false,
+                    respawnTimer: 0,
+                });
+            }
+
+            for (let i = 0; i < BOT_COUNT; i++) spawnBot(i);
+
+            // ── Bullets ───────────────────────────────────────
+            const bullets     = [];
+            const botBullets  = [];
+            const BULLET_SPD  = 9;
+            const BOT_BLT_SPD = 5.5;
+            const BULLET_LIFE = 180;
+            let fireCooldown  = 0;
+
+            const bGeoP = new THREE.SphereGeometry(0.3, 6, 5);
+            const bMatP = new THREE.MeshBasicMaterial({ color: 0xffee00 });
+            const bGeoE = new THREE.SphereGeometry(0.35, 6, 5);
+            const bMatE = new THREE.MeshBasicMaterial({ color: 0xff5500 });
+
+            function fireBullet() {
+                if (fireCooldown > 0 || isDead) return;
+                fireCooldown = 8;
+                const b = new THREE.Mesh(bGeoP, bMatP.clone());
+                const tip = new THREE.Vector3(0,0,5).applyQuaternion(plane.quaternion);
+                b.position.copy(plane.position).add(tip);
+                const dir = new THREE.Vector3(0,0,1).applyQuaternion(plane.quaternion);
+                b.userData.vel  = dir.multiplyScalar(BULLET_SPD);
+                b.userData.life = BULLET_LIFE;
+                scene.add(b); bullets.push(b);
+            }
+
+            function fireBotBullet(bot) {
+                const b = new THREE.Mesh(bGeoE, bMatE.clone());
+                const tip = new THREE.Vector3(0,0,5).applyQuaternion(bot.mesh.quaternion);
+                b.position.copy(bot.mesh.position).add(tip);
+                const dir = new THREE.Vector3(0,0,1).applyQuaternion(bot.mesh.quaternion);
+                b.userData.vel  = dir.multiplyScalar(BOT_BLT_SPD);
+                b.userData.life = BULLET_LIFE;
+                scene.add(b); botBullets.push(b);
+            }
+
+            // ── Explosion particles ───────────────────────────
+            const particles = [];
+            function explode(pos, hue) {
+                const h = hue !== undefined ? hue : Math.random() * 0.12;
+                for (let i = 0; i < 24; i++) {
+                    const p = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.45, 4, 4),
+                        new THREE.MeshBasicMaterial({
+                            color: new THREE.Color().setHSL(h, 1.0, 0.55 + Math.random()*0.2),
+                            transparent: true
+                        })
+                    );
+                    p.position.copy(pos);
+                    p.userData.vel = new THREE.Vector3(
+                        (Math.random()-0.5)*0.8,
+                        (Math.random()-0.5)*0.8,
+                        (Math.random()-0.5)*0.8
+                    );
+                    p.userData.life = 55;
+                    scene.add(p); particles.push(p);
+                }
+            }
+
+            // ── Input ─────────────────────────────────────────
+            const keys = {};
+            document.addEventListener('keydown', e => {
+                keys[e.code] = true;
+                if (['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))
+                    e.preventDefault();
+                if (e.code === 'KeyB') doBarrelRoll();
+            });
+            document.addEventListener('keyup', e => { keys[e.code] = false; });
+
+            // ── Barrel roll ───────────────────────────────────
+            function doBarrelRoll() {
+                if (barrelRolling || barrelCooldown > 0 || isDead) return;
+                barrelRolling    = true;
+                barrelRollElapsed = 0;
+                // Roll whichever direction the player is currently banking; default right
+                barrelRollDir = keys['KeyA'] ? -1 : 1;
+                barrelBtn.classList.add('on-cooldown');
+            }
+            barrelBtn.addEventListener('click', doBarrelRoll);
+
+            // ── Score ─────────────────────────────────────────
+            let score = 0;
+            let kills = 0;
+
+            // ── Player health helpers ─────────────────────────
+            function updateHealthBar() {
+                const pct = Math.max(0, playerHP) / 100;
+                healthFill.style.width   = (pct * 100) + '%';
+                // Green -> yellow -> red as HP drops
+                healthFill.style.background = `hsl(${Math.round(pct * 120)}, 100%, 42%)`;
+            }
+            updateHealthBar();
+
+            function takeDamage(amount) {
+                if (isDead || barrelRolling) return; // invincible during barrel roll
+                playerHP = Math.max(0, playerHP - amount);
+                damageFlash = DAMAGE_FLASH_DUR;
+                updateHealthBar();
+                if (playerHP <= 0) triggerDeath();
+            }
+
+            function triggerDeath() {
+                isDead           = true;
+                deathTimer       = DEATH_COOLDOWN;
+                damageOverlay.style.opacity = '1';
+                deathScreen.style.display   = 'flex';
+            }
+
+            function respawn() {
+                isDead     = false;
+                playerHP   = 100;
+                damageFlash = 0;
+                plane.position.set(0, 150, 0);
+                plane.quaternion.identity();
+                deathScreen.style.display   = 'none';
+                damageOverlay.style.opacity = '0';
+                updateHealthBar();
+            }
+
+            // ── Constants ─────────────────────────────────────
+            const SPEED_NORMAL = 60;
+            const SPEED_BOOST  = 180;
+            const PITCH_DEG    = 0.9;
+            const ROLL_DEG     = 1.4;
+            const YAW_DEG      = 0.65;
+            const CAM_OFFSET   = new THREE.Vector3(0, 4, -18);
+
+            // ── Game loop ─────────────────────────────────────
+            const clock = new THREE.Clock();
+
+            function animate() {
+                requestAnimationFrame(animate);
+                const dt = Math.min(clock.getDelta(), 0.05);
+                const t  = dt * 60; // normalise to ~1 at 60 fps
+
+                // ── Death / respawn ───────────────────────────
+                if (isDead) {
+                    deathTimer -= dt;
+                    const secsLeft = Math.max(0, Math.ceil(deathTimer));
+                    deathCountdown.textContent = `Respawning in ${secsLeft}...`;
+                    if (deathTimer <= 0) respawn();
+                    renderer.render(scene, camera);
+                    return;
+                }
+
+                // ── Barrel-roll cooldown display ──────────────
+                if (barrelCooldown > 0) {
+                    barrelCooldown -= dt;
+                    if (barrelCooldown <= 0) {
+                        barrelCooldown = 0;
+                        barrelBtn.classList.remove('on-cooldown');
+                    }
+                }
+
+                // ── Barrel roll animation ─────────────────────
+                if (barrelRolling) {
+                    barrelRollElapsed += dt;
+                    const rollSpeed = (Math.PI * 2) / BARREL_ROLL_DUR;
+                    plane.rotateZ(rollSpeed * dt * barrelRollDir);
+                    if (barrelRollElapsed >= BARREL_ROLL_DUR) {
+                        barrelRolling  = false;
+                        barrelCooldown = 1.5; // 1.5s before next roll
+                    }
+                }
+
+                // ── Flight controls ───────────────────────────
+                const boosting = keys['ShiftLeft'] || keys['ShiftRight'];
+                const speed    = boosting ? SPEED_BOOST : SPEED_NORMAL;
+
+                // Pitch: W / ArrowUp = nose DOWN (swapped from default),  S / ArrowDown = nose UP
+                if (keys['KeyW'] || keys['ArrowUp'])
+                    plane.rotateX(-THREE.MathUtils.degToRad(PITCH_DEG) * t);
+                if (keys['KeyS'] || keys['ArrowDown'])
+                    plane.rotateX( THREE.MathUtils.degToRad(PITCH_DEG) * t);
+
+                // A / D  =  pure bank (roll) — leans without turning
+                if (keys['KeyA'] || keys['ArrowLeft'])
+                    plane.rotateZ(-THREE.MathUtils.degToRad(ROLL_DEG) * t);
+                if (keys['KeyD'] || keys['ArrowRight'])
+                    plane.rotateZ( THREE.MathUtils.degToRad(ROLL_DEG) * t);
+
+                // Q / E  =  pure yaw — turns without rolling
+                if (keys['KeyQ'])
+                    plane.rotateY( THREE.MathUtils.degToRad(YAW_DEG) * t);
+                if (keys['KeyE'])
+                    plane.rotateY(-THREE.MathUtils.degToRad(YAW_DEG) * t);
+
+                // ── Move forward (+Z local) ───────────────────
+                const fwd = new THREE.Vector3(0,0,1).applyQuaternion(plane.quaternion);
+                plane.position.addScaledVector(fwd, speed * dt);
+
+                // Soft floor
+                if (plane.position.y < 6) {
+                    plane.position.y = 6;
+                    if (!barrelRolling) plane.rotateX(0.025);
+                }
+
+                // ── Fire ──────────────────────────────────────
+                if (keys['Space']) fireBullet();
+                if (fireCooldown > 0) fireCooldown--;
+
+                // ── Player bullets ────────────────────────────
+                for (let i = bullets.length - 1; i >= 0; i--) {
+                    const b = bullets[i];
+                    b.position.add(b.userData.vel);
+                    b.userData.life--;
+                    if (b.userData.life <= 0) { scene.remove(b); bullets.splice(i,1); continue; }
+
+                    let hit = false;
+                    for (let j = bots.length - 1; j >= 0; j--) {
+                        const bot = bots[j];
+                        if (bot.dead) continue;
+                        if (b.position.distanceTo(bot.mesh.position) < 7) {
+                            explode(b.position.clone(), 0.07); // orange
+                            scene.remove(b); bullets.splice(i,1);
+                            bot.hp--;
+                            if (bot.hp <= 0) {
+                                explode(bot.mesh.position.clone(), 0.05);
+                                scene.remove(bot.mesh);
+                                bot.dead        = true;
+                                bot.respawnTimer = 4.0;
+                                score += 100;
+                                kills++;
+                            }
+                            hit = true; break;
+                        }
+                    }
+                    if (hit) continue;
+                }
+
+                // ── Bot AI ────────────────────────────────────
+                for (let i = bots.length - 1; i >= 0; i--) {
+                    const bot = bots[i];
+
+                    if (bot.dead) {
+                        bot.respawnTimer -= dt;
+                        if (bot.respawnTimer <= 0) {
+                            bots.splice(i, 1);
+                            spawnBot(bot.specIndex);
+                        }
+                        continue;
+                    }
+
+                    const bm = bot.mesh;
+                    const toPlayer  = new THREE.Vector3().subVectors(plane.position, bm.position);
+                    const dist      = toPlayer.length();
+                    const toPlayerN = toPlayer.clone().normalize();
+
+                    // Lead the shot: estimate where player will be when bullet arrives
+                    const travelTime = dist / BOT_BLT_SPD;
+                    const playerFwd  = new THREE.Vector3(0,0,1).applyQuaternion(plane.quaternion);
+                    const leadPos    = plane.position.clone()
+                        .addScaledVector(playerFwd, SPEED_NORMAL * travelTime * 0.4);
+                    const toLeadN    = new THREE.Vector3().subVectors(leadPos, bm.position).normalize();
+
+                    // Choose aim target: lead when close, direct when far
+                    const aimTarget = dist < 300 ? leadPos : plane.position;
+
+                    // Compute target quaternion using lookAt (+Z toward target)
+                    lookDummy.position.copy(bm.position);
+                    lookDummy.lookAt(aimTarget);
+                    const targetQ = lookDummy.quaternion.clone(); // no flip needed — +Z already faces target
+
+                    // Steer toward player (slower when circling close)
+                    const rate = dist < 80 ? bot.aimRate * 0.5 : bot.aimRate;
+                    bm.quaternion.slerp(targetQ, rate * t);
+
+                    // Move forward at bot's speed
+                    const botFwd = new THREE.Vector3(0,0,1).applyQuaternion(bm.quaternion);
+                    bm.position.addScaledVector(botFwd, bot.speed * dt);
+
+                    // Keep bot above ground
+                    if (bm.position.y < 20) bm.position.y = 20;
+
+                    // Fire when aimed at player
+                    bot.fireCooldown--;
+                    if (bot.fireCooldown <= 0) {
+                        const dot = botFwd.dot(toPlayerN);
+                        if (dot > 0.87 && dist < 500) {
+                            fireBotBullet(bot);
+                            bot.fireCooldown = bot.firePeriod + Math.floor(Math.random() * 20);
+                        } else {
+                            bot.fireCooldown = 8; // check again soon
+                        }
+                    }
+                }
+
+                // ── Bot bullets ───────────────────────────────
+                for (let i = botBullets.length - 1; i >= 0; i--) {
+                    const b = botBullets[i];
+                    b.position.add(b.userData.vel);
+                    b.userData.life--;
+                    if (b.userData.life <= 0) { scene.remove(b); botBullets.splice(i,1); continue; }
+
+                    // Hit player (invincible during barrel roll)
+                    if (!barrelRolling && b.position.distanceTo(plane.position) < 6) {
+                        takeDamage(15);
+                        explode(b.position.clone(), 0.0); // red
+                        scene.remove(b); botBullets.splice(i,1);
+                    }
+                }
+
+                // ── Particles ─────────────────────────────────
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    const p = particles[i];
+                    p.position.add(p.userData.vel);
+                    p.userData.vel.y -= 0.012;
+                    p.userData.life--;
+                    p.material.opacity = p.userData.life / 55;
+                    if (p.userData.life <= 0) { scene.remove(p); particles.splice(i,1); }
+                }
+
+                // ── Damage overlay opacity ────────────────────
+                if (damageFlash > 0) damageFlash -= dt;
+                const hpRatio    = playerHP / 100;
+                const baseOpacity = (1 - hpRatio) * 0.6;          // 0 at full HP → 0.6 at 0 HP
+                const flashBump   = damageFlash > 0 ? 0.28 : 0;
+                damageOverlay.style.opacity = Math.min(0.92, baseOpacity + flashBump).toFixed(3);
+
+                // ── Chase camera ──────────────────────────────
+                const camPos = CAM_OFFSET.clone().applyQuaternion(plane.quaternion).add(plane.position);
+                camera.position.lerp(camPos, 0.1);
+                const camQuat = plane.quaternion.clone().multiply(FLIP_Y);
+                camera.quaternion.slerp(camQuat, 0.1);
+
+                // ── HUD ───────────────────────────────────────
+                hudScore.textContent = `SCORE: ${score}`;
+                hudKills.textContent = `KILLS: ${kills}`;
+                hudSpeed.textContent = `SPEED: ${Math.round(speed)}${boosting ? '  BOOST' : ''}`;
+                hudAlt.textContent   = `ALT: ${Math.round(plane.position.y)}m`;
+                hudBots.textContent  = `BOTS: ${bots.filter(b => !b.dead).length}`;
+
+                renderer.render(scene, camera);
+            }
+
+            animate();
+
+        })();
+        </script>
+    </body>
+</html>

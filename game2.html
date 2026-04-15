@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sky Fortress — Kai Rinne</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: #0d1117;
+            font-family: 'Courier New', monospace;
+            overflow: hidden;
+        }
+
+        /* ── Top nav bar ── */
+        #top-nav {
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            height: 44px;
+            background: rgba(10, 14, 26, 0.97);
+            border-bottom: 2px solid #c9a84c;
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            z-index: 9999;
+            gap: 22px;
+        }
+        #top-nav .site-title { color: #fff; font-weight: bold; font-size: 0.92em; margin-right: auto; letter-spacing: 1px; }
+        #top-nav a { color: #c9a84c; text-decoration: none; font-size: 0.8em; letter-spacing: 1px; text-transform: uppercase; }
+        #top-nav a:hover { color: #fff; }
+
+        /* ── Game canvas container ── */
+        #game-wrap { position: fixed; top: 44px; left: 0; right: 0; bottom: 0; }
+        canvas { display: block; }
+    </style>
+</head>
+<body>
+
+    <nav id="top-nav">
+        <span class="site-title">SKY FORTRESS</span>
+        <a href="index.html">Home</a>
+        <a href="about.html">About</a>
+        <a href="game.html">Sky World</a>
+        <a href="passion.html">Chess</a>
+    </nav>
+
+    <div id="game-wrap"></div>
+
+    <!-- Phaser 3 — loaded from CDN, no download needed -->
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
+
+    <script>
+    /* ================================================================
+       SKY FORTRESS  —  Top-Down Survival Shooter
+       Controls:  WASD = Move  |  Mouse = Aim  |  Click = Shoot  |  B = Place Wall
+       Built with Phaser 3 Arcade Physics. All graphics generated in code.
+       ================================================================ */
+
+    // ── Game constants ───────────────────────────────────────────────
+    const WORLD_W         = 2400;   // total map width  (px)
+    const WORLD_H         = 1800;   // total map height (px)
+    const TILE            = 64;     // grid tile size   (px)
+    const PLAYER_SPEED    = 240;    // pixels per second
+    const BULLET_SPEED    = 720;    // pixels per second
+    const BULLET_LIFE     = 1400;   // ms before bullet auto-despawns
+    const SHOOT_DELAY     = 210;    // ms between shots (fire rate)
+    const BULLET_DAMAGE   = 25;     // hp per bullet hit
+    const ENEMY_BASE_HP   = 50;     // enemy hp on wave 1
+    const ENEMY_BASE_SPD  = 72;     // enemy speed on wave 1
+    const ENEMY_DAMAGE    = 10;     // hp lost per enemy hit
+    const HIT_COOLDOWN    = 600;    // ms before same enemy can hit again
+    const SPAWN_DELAY     = 2600;   // ms between enemy spawns
+    const MAX_ENEMIES     = 14;     // enemies on map at once
+    const MAX_WALLS       = 12;     // placeable walls per life
+    const KILLS_PER_WAVE  = 8;      // kills needed to advance wave
+    const PLAYER_MAX_HP   = 100;
+
+    // Interior obstacle grid positions [x, y]
+    const OBSTACLES = [
+        [400,400],[800,320],[1200,520],[600,900],[1000,700],
+        [1400,400],[300,1200],[900,1100],[1500,900],[700,600],
+        [1100,1300],[440,820],[1600,600],[1800,1200],[1200,1000],
+        [500,1420],[1720,400],[920,500],[1380,1120],[620,1580],
+    ];
+
+    /* ================================================================
+       GAME SCENE — all game logic lives here
+       ================================================================ */
+    class GameScene extends Phaser.Scene {
+        constructor() { super('GameScene'); }
+
+        // ── Nothing to preload — all graphics generated in create() ──
+        preload() {}
+
+        /* --------------------------------------------------------------
+           CREATE  — called once when scene starts / restarts
+           -------------------------------------------------------------- */
+        create() {
+            this._buildTextures();   // generate all graphics programmatically
+            this._buildWorld();      // ground tiles, border walls, obstacles
+            this._addPlayer();       // player sprite in world center
+            this._initGroups();      // enemies, bullets, built-walls groups
+            this._bindInput();       // WASD + mouse + B key
+            this._configCamera();    // follow player, set bounds
+            this._addPhysics();      // all colliders & overlaps
+            this._buildHUD();        // health bar, score, wave counter
+
+            // ── Game state ──
+            this.score     = 0;
+            this.playerHP  = PLAYER_MAX_HP;
+            this.wallsLeft = MAX_WALLS;
+            this.wave      = 1;
+            this.kills     = 0;
+            this.lastShot  = 0;
+            this.isDead    = false;
+
+            // Spawn a few enemies immediately, then on a timer
+            for (let i = 0; i < 3; i++) this._spawnEnemy();
+            this.spawnClock = this.time.addEvent({
+                delay: SPAWN_DELAY, loop: true,
+                callback: this._spawnEnemy, callbackScope: this
+            });
+        }
+
+        /* --------------------------------------------------------------
+           UPDATE  — called every frame (~60 fps)
+           -------------------------------------------------------------- */
+        update() {
+            if (this.isDead) return;
+            this._handleMovement();   // WASD velocity
+            this._aimAtMouse();       // rotate player toward cursor
+            this._tickEnemies();      // move enemies toward player
+            this._drawEnemyBars();    // update per-enemy HP bars
+            this._tickHUD();          // refresh enemy-count label
+        }
+
+        /* ==============================================================
+           TEXTURE GENERATION
+           All sprites are drawn with Phaser Graphics and baked to textures.
+           ============================================================== */
+        _buildTextures() {
+            // Helper: make graphics, run fn, bake to texture, destroy graphics
+            const bake = (key, w, h, fn) => {
+                const g = this.make.graphics({ add: false });
+                fn(g);
+                g.generateTexture(key, w, h);
+                g.destroy();
+            };
+
+            // Player — blue body + lighter triangle "nose" pointing up
+            bake('player', 32, 32, g => {
+                g.fillStyle(0x2255cc); g.fillRect(2, 10, 28, 20);   // body
+                g.fillStyle(0x88aaff); g.fillTriangle(16,0, 30,14, 2,14); // nose
+            });
+
+            // Enemy — red box with angry "eyes"
+            bake('enemy', 32, 32, g => {
+                g.fillStyle(0xcc2020); g.fillRect(2, 2, 28, 28);
+                g.fillStyle(0xffaaaa); g.fillRect(5, 7, 8, 6);   // left eye
+                                       g.fillRect(19, 7, 8, 6);  // right eye
+                g.fillStyle(0xcc2020); g.fillRect(8, 20, 16, 4); // frown
+            });
+
+            // Bullet — bright yellow dot
+            bake('bullet', 8, 8, g => {
+                g.fillStyle(0xffee00); g.fillCircle(4, 4, 4);
+            });
+
+            // Placeable wall — wood-plank look
+            bake('wall', 64, 64, g => {
+                g.fillStyle(0x8b5e1a); g.fillRect(0, 0, 64, 64);
+                g.lineStyle(2, 0x5a3a0a);
+                // horizontal planks
+                [0, 21, 43, 63].forEach(y => g.lineBetween(0, y, 64, y));
+                // vertical breaks
+                g.lineBetween(32, 0, 32, 21);
+                g.lineBetween(16, 21, 16, 43);
+                g.lineBetween(48, 43, 48, 64);
+                g.strokeRect(0, 0, 64, 64);
+            });
+
+            // Ground tile — dark green with faint grid
+            bake('ground', 64, 64, g => {
+                g.fillStyle(0x1a3318); g.fillRect(0, 0, 64, 64);
+                g.lineStyle(1, 0x254020, 0.45); g.strokeRect(0, 0, 64, 64);
+            });
+
+            // Border stone — dark grey
+            bake('border', 64, 64, g => {
+                g.fillStyle(0x3a3a3a); g.fillRect(0, 0, 64, 64);
+                g.lineStyle(2, 0x1e1e1e); g.strokeRect(1, 1, 62, 62);
+                g.lineStyle(1, 0x222222);
+                g.lineBetween(21, 0, 21, 64); g.lineBetween(43, 0, 43, 64);
+                g.lineBetween(0, 21, 64, 21); g.lineBetween(0, 43, 64, 43);
+            });
+
+            // Interior obstacle — dark bush/rock cluster
+            bake('obstacle', 64, 64, g => {
+                g.fillStyle(0x1e3e1e); g.fillRect(0, 0, 64, 64);
+                g.fillStyle(0x3a7a3a); g.fillRect(8, 8, 48, 48);
+                g.fillStyle(0x2a5a2a);
+                g.fillCircle(20, 20, 12); g.fillCircle(44, 22, 10);
+                g.fillCircle(32, 44, 11); g.fillCircle(14, 44, 9);
+                g.lineStyle(1, 0x1a3a1a); g.strokeRect(8, 8, 48, 48);
+            });
+        }
+
+        /* ==============================================================
+           WORLD BUILD — ground, borders, interior obstacles
+           ============================================================== */
+        _buildWorld() {
+            // Tile the ground
+            for (let x = 0; x < WORLD_W; x += TILE)
+                for (let y = 0; y < WORLD_H; y += TILE)
+                    this.add.image(x + TILE/2, y + TILE/2, 'ground');
+
+            // Border walls — 1-tile thick ring around the world
+            this.borders = this.physics.add.staticGroup();
+            for (let x = 0; x < WORLD_W; x += TILE) {
+                this.borders.create(x + TILE/2, TILE/2,          'border'); // top
+                this.borders.create(x + TILE/2, WORLD_H - TILE/2,'border'); // bottom
+            }
+            for (let y = TILE; y < WORLD_H - TILE; y += TILE) {
+                this.borders.create(TILE/2,           y + TILE/2, 'border'); // left
+                this.borders.create(WORLD_W - TILE/2, y + TILE/2, 'border'); // right
+            }
+
+            // Interior obstacles (static — block movement & bullets)
+            this.obstacles = this.physics.add.staticGroup();
+            OBSTACLES.forEach(([x, y]) => this.obstacles.create(x, y, 'obstacle'));
+        }
+
+        /* ==============================================================
+           PLAYER
+           ============================================================== */
+        _addPlayer() {
+            this.player = this.physics.add.sprite(WORLD_W/2, WORLD_H/2, 'player');
+            this.player.setCollideWorldBounds(true);
+            this.player.body.setSize(26, 26); // physics box slightly smaller than sprite
+            this.player.setDepth(10);
+        }
+
+        /* ==============================================================
+           PHYSICS GROUPS
+           ============================================================== */
+        _initGroups() {
+            this.enemies    = this.physics.add.group();
+            this.bullets    = this.physics.add.group();
+            this.builtWalls = this.physics.add.staticGroup(); // player-placed walls
+        }
+
+        /* ==============================================================
+           INPUT BINDING
+           ============================================================== */
+        _bindInput() {
+            // WASD keys
+            this.wasd = this.input.keyboard.addKeys({
+                up:    Phaser.Input.Keyboard.KeyCodes.W,
+                down:  Phaser.Input.Keyboard.KeyCodes.S,
+                left:  Phaser.Input.Keyboard.KeyCodes.A,
+                right: Phaser.Input.Keyboard.KeyCodes.D,
+            });
+
+            // B = place wall in front of player
+            this.input.keyboard
+                .addKey(Phaser.Input.Keyboard.KeyCodes.B)
+                .on('down', this._placeWall, this);
+
+            // Left-click = shoot
+            this.input.on('pointerdown', this._shoot, this);
+        }
+
+        /* ==============================================================
+           CAMERA
+           ============================================================== */
+        _configCamera() {
+            this.cameras.main
+                .setBounds(0, 0, WORLD_W, WORLD_H)
+                .startFollow(this.player, true, 0.1, 0.1)
+                .setZoom(1.25);
+        }
+
+        /* ==============================================================
+           PHYSICS — colliders and overlap callbacks
+           ============================================================== */
+        _addPhysics() {
+            const { player: p, enemies: e, bullets: b,
+                    builtWalls: bw, obstacles: obs, borders: brd } = this;
+
+            // Player is blocked by borders, obstacles, placed walls
+            this.physics.add.collider(p, brd);
+            this.physics.add.collider(p, obs);
+            this.physics.add.collider(p, bw);
+
+            // Enemies are blocked by the same, plus each other
+            this.physics.add.collider(e, brd);
+            this.physics.add.collider(e, obs);
+            this.physics.add.collider(e, bw);
+            this.physics.add.collider(e, e);
+
+            // Bullets disappear when they hit solid objects
+            this.physics.add.collider(b, brd, this._bulletDie, null, this);
+            this.physics.add.collider(b, obs, this._bulletDie, null, this);
+            this.physics.add.collider(b, bw,  this._bulletDie, null, this);
+
+            // Bullets damage enemies on overlap
+            this.physics.add.overlap(b, e, this._bulletHitEnemy, null, this);
+
+            // Enemies damage player on overlap
+            this.physics.add.overlap(p, e, this._enemyHitsPlayer, null, this);
+        }
+
+        /* ==============================================================
+           HUD — health bar, score, wave, wall count (all scroll-fixed)
+           ============================================================== */
+        _buildHUD() {
+            const D = 100; // depth for HUD layer
+
+            // Semi-transparent left panel
+            this.hudPanel = this.add.graphics().setScrollFactor(0).setDepth(D);
+            this.hudPanel.fillStyle(0x000000, 0.62);
+            this.hudPanel.fillRect(10, 10, 215, 100);
+
+            // HP bar background (red)
+            const hpBg = this.add.graphics().setScrollFactor(0).setDepth(D+1);
+            hpBg.fillStyle(0x440000); hpBg.fillRect(20, 37, 195, 15);
+
+            // HP bar fill — redrawn whenever HP changes
+            this.hpFill = this.add.graphics().setScrollFactor(0).setDepth(D+2);
+            this._redrawHP();
+
+            const style = { fontFamily: 'Courier New', fill: '#ffffff' };
+
+            // HP label
+            this.add.text(20, 18, 'HEALTH', { ...style, fontSize: '11px', fill: '#aaaaaa' })
+                .setScrollFactor(0).setDepth(D+2);
+
+            // Score
+            this.scoreTxt = this.add.text(20, 60, 'Score: 0', { ...style, fontSize: '14px' })
+                .setScrollFactor(0).setDepth(D+2);
+
+            // Wave
+            this.waveTxt = this.add.text(20, 82, 'Wave: 1', { ...style, fontSize: '13px', fill: '#c9a84c' })
+                .setScrollFactor(0).setDepth(D+2);
+
+            // Right-side labels (wall count, enemy count, controls)
+            const rx = this.scale.width - 12;
+
+            this.add.text(rx, 14, 'WASD · Click: Shoot · B: Build',
+                { ...style, fontSize: '11px', fill: '#555555' })
+                .setOrigin(1, 0).setScrollFactor(0).setDepth(D+2);
+
+            this.wallTxt = this.add.text(rx, 32, `Walls left: ${MAX_WALLS}`,
+                { ...style, fontSize: '13px', fill: '#c9a84c' })
+                .setOrigin(1, 0).setScrollFactor(0).setDepth(D+2);
+
+            this.enemyTxt = this.add.text(rx, 52, 'Enemies: 0',
+                { ...style, fontSize: '13px', fill: '#ff8888' })
+                .setOrigin(1, 0).setScrollFactor(0).setDepth(D+2);
+        }
+
+        // Redraw the green/yellow/red HP bar based on current HP
+        _redrawHP() {
+            const pct = Math.max(0, this.playerHP / PLAYER_MAX_HP);
+            const col = pct > 0.5 ? 0x00cc44 : pct > 0.25 ? 0xffaa00 : 0xff2222;
+            this.hpFill.clear();
+            this.hpFill.fillStyle(col);
+            this.hpFill.fillRect(20, 37, Math.floor(195 * pct), 15);
+        }
+
+        // Update enemy count label each frame
+        _tickHUD() {
+            const n = this.enemies.getChildren().filter(e => e.active).length;
+            this.enemyTxt.setText(`Enemies: ${n}`);
+        }
+
+        /* ==============================================================
+           PLAYER MOVEMENT (WASD)
+           ============================================================== */
+        _handleMovement() {
+            let vx = 0, vy = 0;
+            if (this.wasd.left.isDown)  vx -= PLAYER_SPEED;
+            if (this.wasd.right.isDown) vx += PLAYER_SPEED;
+            if (this.wasd.up.isDown)    vy -= PLAYER_SPEED;
+            if (this.wasd.down.isDown)  vy += PLAYER_SPEED;
+
+            // Normalize diagonal so player doesn't move faster at 45°
+            if (vx !== 0 && vy !== 0) { vx *= 0.707; vy *= 0.707; }
+            this.player.setVelocity(vx, vy);
+        }
+
+        /* ==============================================================
+           PLAYER AIM — rotate to face mouse cursor
+           ============================================================== */
+        _aimAtMouse() {
+            const ptr = this.input.activePointer;
+            const wp  = this.cameras.main.getWorldPoint(ptr.x, ptr.y);
+            // atan2 gives angle toward cursor; +PI/2 corrects for sprite facing up
+            const ang = Phaser.Math.Angle.Between(
+                this.player.x, this.player.y, wp.x, wp.y
+            );
+            this.player.setRotation(ang + Math.PI / 2);
+        }
+
+        /* ==============================================================
+           SHOOT — fires a bullet in the direction of the mouse
+           ============================================================== */
+        _shoot(pointer) {
+            if (this.isDead) return;
+            const now = this.time.now;
+            if (now - this.lastShot < SHOOT_DELAY) return; // fire-rate limit
+            this.lastShot = now;
+
+            const { x, y } = this.player;
+            const wp  = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+            const ang = Phaser.Math.Angle.Between(x, y, wp.x, wp.y);
+
+            // Create bullet and set its velocity
+            const bullet = this.bullets.create(x, y, 'bullet');
+            bullet.setDepth(8);
+            this.physics.velocityFromAngle(
+                Phaser.Math.RadToDeg(ang), BULLET_SPEED, bullet.body.velocity
+            );
+
+            // Auto-despawn after BULLET_LIFE ms if nothing hit it first
+            this.time.delayedCall(BULLET_LIFE, () => {
+                if (bullet?.active) bullet.destroy();
+            });
+
+            // Tiny muzzle flash at the barrel tip
+            const flash = this.add.graphics().setDepth(12);
+            flash.fillStyle(0xffffaa, 0.85);
+            flash.fillCircle(
+                x + Math.cos(ang) * 18,
+                y + Math.sin(ang) * 18,
+                7
+            );
+            this.time.delayedCall(55, () => flash.destroy());
+        }
+
+        /* ==============================================================
+           BULLET CALLBACKS
+           ============================================================== */
+
+        // Bullet hits a wall or border — just destroy it
+        _bulletDie(bullet) {
+            if (bullet?.active) bullet.destroy();
+        }
+
+        // Bullet hits an enemy — deal damage, check for death
+        _bulletHitEnemy(bullet, enemy) {
+            if (!bullet.active || !enemy.active) return;
+            bullet.destroy();
+
+            enemy.hp -= BULLET_DAMAGE;
+
+            // Brief white flash on the enemy
+            enemy.setTint(0xffffff);
+            this.time.delayedCall(80, () => { if (enemy?.active) enemy.clearTint(); });
+
+            // Floating damage number in the game world
+            this._floatText(enemy.x, enemy.y - 18, `-${BULLET_DAMAGE}`, '#ffff00');
+
+            if (enemy.hp <= 0) this._killEnemy(enemy);
+        }
+
+        /* ==============================================================
+           ENEMY HITS PLAYER — deal damage with a per-enemy cooldown
+           ============================================================== */
+        _enemyHitsPlayer(player, enemy) {
+            const now = this.time.now;
+            if (!enemy.hitTimer) enemy.hitTimer = 0;
+            if (now - enemy.hitTimer < HIT_COOLDOWN) return;
+            enemy.hitTimer = now;
+
+            this.playerHP = Math.max(0, this.playerHP - ENEMY_DAMAGE);
+            this._redrawHP();
+            this.cameras.main.shake(90, 0.009);
+            this._floatText(player.x, player.y - 28, `-${ENEMY_DAMAGE}`, '#ff4444');
+
+            if (this.playerHP <= 0) this._gameOver();
+        }
+
+        /* ==============================================================
+           ENEMY SPAWNING — random edge of map, not too close to player
+           ============================================================== */
+        _spawnEnemy() {
+            if (this.isDead) return;
+            if (this.enemies.getChildren().length >= MAX_ENEMIES) return;
+
+            const margin = TILE * 2;
+            let x, y, tries = 0;
+
+            // Pick a random edge and try to spawn away from the player
+            do {
+                const side = Phaser.Math.Between(0, 3);
+                if      (side === 0) { x = Phaser.Math.Between(margin, WORLD_W - margin); y = margin; }
+                else if (side === 1) { x = Phaser.Math.Between(margin, WORLD_W - margin); y = WORLD_H - margin; }
+                else if (side === 2) { x = margin;           y = Phaser.Math.Between(margin, WORLD_H - margin); }
+                else                 { x = WORLD_W - margin; y = Phaser.Math.Between(margin, WORLD_H - margin); }
+            } while (
+                Phaser.Math.Distance.Between(x, y, this.player.x, this.player.y) < 380
+                && ++tries < 10
+            );
+
+            const enemy = this.enemies.create(x, y, 'enemy');
+            // Scale hp and speed with wave number
+            enemy.hp       = ENEMY_BASE_HP + (this.wave - 1) * 12;
+            enemy.maxHp    = enemy.hp;
+            enemy.hitTimer = 0;
+            enemy.setDepth(9);
+            enemy.body.setSize(28, 28);
+
+            // Each enemy gets its own hp-bar Graphics object (drawn in world space)
+            enemy.hpBar = this.add.graphics().setDepth(11);
+        }
+
+        /* ==============================================================
+           ENEMY MOVEMENT — all enemies home toward the player
+           ============================================================== */
+        _tickEnemies() {
+            const speed = ENEMY_BASE_SPD + (this.wave - 1) * 8;
+            this.enemies.getChildren().forEach(enemy => {
+                if (!enemy.active) return;
+                const ang = Phaser.Math.Angle.Between(
+                    enemy.x, enemy.y, this.player.x, this.player.y
+                );
+                this.physics.velocityFromAngle(
+                    Phaser.Math.RadToDeg(ang), speed, enemy.body.velocity
+                );
+                // Rotate enemy sprite to face the player
+                enemy.setRotation(ang + Math.PI / 2);
+            });
+        }
+
+        /* ==============================================================
+           ENEMY HP BARS — small bar drawn above each enemy
+           ============================================================== */
+        _drawEnemyBars() {
+            this.enemies.getChildren().forEach(enemy => {
+                if (!enemy.active || !enemy.hpBar) return;
+                const pct = Math.max(0, enemy.hp / enemy.maxHp);
+                const bw = 30, bh = 4;
+                const bx = enemy.x - bw / 2, by = enemy.y - 26;
+                enemy.hpBar.clear();
+                enemy.hpBar.fillStyle(0x550000); enemy.hpBar.fillRect(bx, by, bw, bh);
+                enemy.hpBar.fillStyle(0x00cc44); enemy.hpBar.fillRect(bx, by, bw * pct, bh);
+            });
+        }
+
+        /* ==============================================================
+           KILL ENEMY — destroy sprite, spawn particles, update score
+           ============================================================== */
+        _killEnemy(enemy) {
+            const { x, y } = enemy;
+
+            // Clean up the hp-bar graphics
+            if (enemy.hpBar) { enemy.hpBar.destroy(); enemy.hpBar = null; }
+            enemy.destroy();
+
+            // Particle burst (5 random dots)
+            for (let i = 0; i < 5; i++) {
+                const px = x + Phaser.Math.Between(-22, 22);
+                const py = y + Phaser.Math.Between(-22, 22);
+                const dot = this.add.graphics().setDepth(14);
+                dot.fillStyle(Math.random() > 0.5 ? 0xff4444 : 0xff9900);
+                dot.fillCircle(px, py, Phaser.Math.Between(3, 7));
+                this.time.delayedCall(280, () => dot.destroy());
+            }
+
+            // Score & kill counter
+            this.score += 100;
+            this.kills++;
+            this.scoreTxt.setText(`Score: ${this.score}`);
+
+            // Advance wave every KILLS_PER_WAVE kills
+            if (this.kills % KILLS_PER_WAVE === 0) {
+                this.wave++;
+                this.waveTxt.setText(`Wave: ${this.wave}`);
+                this._floatText(
+                    this.player.x, this.player.y - 55,
+                    `⚡ WAVE ${this.wave}!`, '#c9a84c', '20px'
+                );
+            }
+        }
+
+        /* ==============================================================
+           WALL BUILDING — place a wall one tile in front of the player
+           ============================================================== */
+        _placeWall() {
+            if (this.isDead || this.wallsLeft <= 0) return;
+
+            // Calculate world position one tile ahead of player's facing direction
+            // player.rotation includes the +PI/2 offset, so subtract it back
+            const fwd = this.player.rotation - Math.PI / 2;
+            const wx = this.player.x + Math.cos(fwd) * TILE * 1.6;
+            const wy = this.player.y + Math.sin(fwd) * TILE * 1.6;
+
+            // Snap to tile grid and clamp inside world bounds
+            const gx = Phaser.Math.Clamp(
+                Math.round(wx / TILE) * TILE, TILE * 2, WORLD_W - TILE * 2
+            );
+            const gy = Phaser.Math.Clamp(
+                Math.round(wy / TILE) * TILE, TILE * 2, WORLD_H - TILE * 2
+            );
+
+            this.builtWalls.create(gx, gy, 'wall').refreshBody();
+            this.wallsLeft--;
+            this.wallTxt.setText(`Walls left: ${this.wallsLeft}`);
+
+            // Gold placement flash
+            const flash = this.add.graphics().setDepth(20);
+            flash.fillStyle(0xc9a84c, 0.45);
+            flash.fillRect(gx - 32, gy - 32, 64, 64);
+            this.time.delayedCall(140, () => flash.destroy());
+        }
+
+        /* ==============================================================
+           GAME OVER — freeze world, show score overlay
+           ============================================================== */
+        _gameOver() {
+            this.isDead = true;
+            this.spawnClock.remove();
+            this.physics.pause();
+            this.player.setTint(0xff2222);
+
+            const cx = this.scale.width  / 2;
+            const cy = this.scale.height / 2;
+
+            // Dark overlay (scroll-fixed)
+            const overlay = this.add.graphics().setScrollFactor(0).setDepth(200);
+            overlay.fillStyle(0x000000, 0.78);
+            overlay.fillRect(0, 0, this.scale.width, this.scale.height);
+
+            const txt = (x, y, msg, size, color = '#ffffff') =>
+                this.add.text(x, y, msg, {
+                    fontFamily: 'Courier New', fontSize: size, fill: color
+                }).setOrigin(0.5).setScrollFactor(0).setDepth(201);
+
+            txt(cx, cy - 75, 'GAME OVER',  '52px', '#ff3333');
+            txt(cx, cy - 10, `Score: ${this.score}`, '32px');
+            txt(cx, cy + 35, `Kills: ${this.kills}  ·  Wave: ${this.wave}`, '18px', '#aaaaaa');
+
+            // Restart button
+            const btn = this.add.text(cx, cy + 96, '[ PLAY AGAIN ]', {
+                fontFamily: 'Courier New', fontSize: '22px',
+                fill: '#c9a84c', backgroundColor: '#111111',
+                padding: { x: 18, y: 10 }
+            }).setOrigin(0.5).setScrollFactor(0).setDepth(201)
+              .setInteractive({ useHandCursor: true });
+
+            btn.on('pointerover',  () => btn.setStyle({ fill: '#ffffff' }));
+            btn.on('pointerout',   () => btn.setStyle({ fill: '#c9a84c' }));
+            btn.on('pointerdown',  () => this.scene.restart());
+        }
+
+        /* ==============================================================
+           UTILITY — animated floating text in world space
+           ============================================================== */
+        _floatText(x, y, msg, color = '#ffffff', size = '14px') {
+            const t = this.add.text(x, y, msg, {
+                fontFamily: 'Courier New', fontSize: size, fill: color
+            }).setOrigin(0.5).setDepth(50);
+
+            this.tweens.add({
+                targets: t, y: y - 40, alpha: 0, duration: 700,
+                onComplete: () => t.destroy()
+            });
+        }
+    }
+
+    /* ==============================================================
+       PHASER CONFIG & BOOT
+       ============================================================== */
+    const NAV_H = 44; // height of the top nav bar
+
+    const phaserConfig = {
+        type:            Phaser.AUTO,
+        width:           window.innerWidth,
+        height:          window.innerHeight - NAV_H,
+        parent:          'game-wrap',
+        backgroundColor: '#1a3318',
+        physics: {
+            default: 'arcade',
+            arcade:  { gravity: { y: 0 }, debug: false }
+        },
+        scene: GameScene
+    };
+
+    const game = new Phaser.Game(phaserConfig);
+
+    // Keep canvas filling the window on resize
+    window.addEventListener('resize', () => {
+        game.scale.resize(window.innerWidth, window.innerHeight - NAV_H);
+    });
+    </script>
+</body>
+</html>

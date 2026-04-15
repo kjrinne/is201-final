@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chess — Kai Rinne</title>
+    <!-- Custom stylesheet (no Bootstrap) -->
+    <link rel="stylesheet" href="css/passion.css">
+</head>
+<body>
+
+    <!-- Navigation back to professional pages -->
+    <nav id="scratch-nav">
+        <a href="index.html">Home</a>
+        <a href="about.html">About</a>
+        <a href="game.html">Game</a>
+        <a href="game2.html">Game 2</a>
+    </nav>
+
+    <!-- Page Header -->
+    <header id="page-header">
+        <h1>The Art of Chess</h1>
+        <p class="subtitle">Sixty-four squares. Infinite possibilities.</p>
+    </header>
+
+    <!-- On-page anchor navigation -->
+    <div id="anchor-nav">
+        <a href="#why-chess">Why Chess</a>
+        <a href="#concepts">Key Concepts</a>
+        <a href="#gallery">Gallery</a>
+        <a href="#video">Watch &amp; Learn</a>
+        <a href="#data">Chess by the Numbers</a>
+    </div>
+
+    <!-- Main content wrapper (div #1 for positioning) -->
+    <div id="main-content">
+
+        <!-- WHY CHESS section — anchor target -->
+        <div class="content-section" id="why-chess">
+            <h2>Why Chess?</h2>
+            <p>
+                I started playing chess seriously in high school and found that almost everything interesting
+                about strategy and decision-making shows up on the board in miniature. You get incomplete
+                information, time pressure, opponent modeling, long-horizon planning, and the constant
+                humbling experience of being wrong about something you were certain of.
+            </p>
+            <p>
+                Studying chess improved the way I think about business strategy more than any classroom
+                lecture. The concept of <em>initiative</em> — the idea that forcing your opponent to react
+                keeps the tempo in your hands — maps directly onto competitive markets. So does the difference
+                between a <em>tactical</em> combination (a short forcing sequence) and a <em>strategic</em>
+                plan (slow positional pressure that takes many moves to bear fruit).
+            </p>
+            <blockquote>
+                "Chess is not about the next move. It is about creating a position where every move is good."
+                — Savielly Tartakower
+            </blockquote>
+            <p>
+                I'm nowhere near a titled player, but I play regularly on Chess.com (currently hovering around
+                1400 rapid) and I find that losing a game is almost always more instructive than winning one.
+            </p>
+        </div>
+
+        <!-- KEY CONCEPTS section — nested lists (ordered list containing unordered list) -->
+        <div class="content-section" id="concepts">
+            <h2>Core Chess Concepts</h2>
+            <p>Chess is often broken into three phases. Each phase has its own set of guiding principles:</p>
+            <ol>
+                <li>Opening Principles
+                    <ul>
+                        <li>Control the center with pawns or pieces (e4, d4, e5, d5)</li>
+                        <li>Develop knights before bishops</li>
+                        <li>Connect your rooks by castling early</li>
+                        <li>Avoid moving the same piece twice without good reason</li>
+                    </ul>
+                </li>
+                <li>Middlegame Strategy
+                    <ul>
+                        <li>Find imbalances: pawn structure, bishop vs. knight, open files</li>
+                        <li>Place pieces on their optimal squares ("outposts")</li>
+                        <li>Create weaknesses in your opponent's position before attacking them</li>
+                        <li>Never miss a forcing sequence (checks, captures, threats)</li>
+                    </ul>
+                </li>
+                <li>Endgame Technique
+                    <ul>
+                        <li>The king becomes an active piece — centralize it</li>
+                        <li>Passed pawns must be pushed</li>
+                        <li>Rooks belong behind passed pawns</li>
+                        <li>Know basic theoretical endings: K+P vs K, rook endings, opposition</li>
+                    </ul>
+                </li>
+                <li>Thinking Process (applies to all phases)
+                    <ul>
+                        <li>Identify all your opponent's threats before calculating your own</li>
+                        <li>Ask: what changed on the last move?</li>
+                        <li>Verbalize candidate moves before calculating</li>
+                        <li>Double-check your final move for blunders</li>
+                    </ul>
+                </li>
+            </ol>
+        </div>
+
+        <!-- IMAGE SECTION (div #2 for positioning) — image not from Bootstrap theme -->
+        <div id="image-section">
+            <a name="gallery"></a>
+            <img
+                src="assets/img/chess-set.jpg"
+                alt="A classic wooden chess set with pieces arranged at the start of a game"
+            >
+            <p class="caption">
+                A standard Staunton-pattern chess set — the design used in virtually every serious tournament
+                since its introduction in 1849.
+            </p>
+        </div>
+
+        <!-- SECOND IMAGE — famous grandmaster position -->
+        <div id="image-section">
+            <img
+                src="assets/img/chess-board.jpg"
+                alt="Diagram of a chessboard"
+            >
+            <p class="caption">
+                The 64-square battlefield: 8 files (a–h) × 8 ranks (1–8), with a universe of possible positions
+                estimated at more atoms than exist in the observable universe.
+            </p>
+        </div>
+
+        <!-- VIDEO SECTION — embedded YouTube -->
+        <div class="content-section" id="video">
+            <h2>Watch &amp; Learn</h2>
+            <p>
+                The "Game of the Century" — Bobby Fischer (13 years old) vs. Donald Byrne, 1956.
+                Fischer sacrificed his queen on move 17 in a combination that shocked the chess world.
+                This is widely considered the most brilliant game ever played by a teenager.
+            </p>
+            <!-- YouTube embed — replace the video ID (after /embed/) with any chess video of your choice -->
+            <div class="video-wrapper">
+                <iframe
+                    src="https://www.youtube.com/embed/NAIQyoPcjNM"
+                    title="Game of the Century – Bobby Fischer vs. Donald Byrne (1956)"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowfullscreen>
+                </iframe>
+            </div>
+        </div>
+
+        <!-- TABLEAU SECTION — live interactive visualization -->
+        <div id="tableau-section">
+            <a name="data"></a>
+            <h2>Chess by the Numbers</h2>
+            <p>
+                The interactive Tableau visualization below explores chess game statistics — including
+                opening popularity, win rates by color, and rating distributions across competitive play.
+                Use the filters to explore different opening systems and time controls.
+            </p>
+            <!-- Tableau Public embed — Chess Openings and Captures by Abhi Balreddygari -->
+            <!-- Source: https://public.tableau.com/app/profile/abhi.balreddygari/viz/chessopeningsandcaptures/Dashboard1 -->
+            <div class='tableauPlaceholder' id='viz1744765200001' style='position: relative'>
+                <noscript>
+                    <a href='https://public.tableau.com/app/profile/abhi.balreddygari/viz/chessopeningsandcaptures/Dashboard1'>
+                        <img
+                            alt='Chess Openings and Captures'
+                            src='https://public.tableau.com/static/images/ch/chessopeningsandcaptures/Dashboard1/1_rss.png'
+                            style='border: none'
+                        >
+                    </a>
+                </noscript>
+                <object class='tableauViz' style='display:none;'>
+                    <param name='host_url' value='https%3A%2F%2Fpublic.tableau.com%2F' />
+                    <param name='embed_code_version' value='3' />
+                    <param name='site_root' value='' />
+                    <param name='name' value='chessopeningsandcaptures/Dashboard1' />
+                    <param name='tabs' value='no' />
+                    <param name='toolbar' value='yes' />
+                    <param name='animate_transition' value='yes' />
+                    <param name='display_static_image' value='yes' />
+                    <param name='display_spinner' value='yes' />
+                    <param name='display_overlay' value='yes' />
+                    <param name='display_count' value='yes' />
+                    <param name='language' value='en-US' />
+                </object>
+            </div>
+            <script type='text/javascript'>
+                var divElement = document.getElementById('viz1744765200001');
+                var vizElement = divElement.getElementsByTagName('object')[0];
+                vizElement.style.width = '100%';
+                vizElement.style.height = (divElement.offsetWidth * 0.75) + 'px';
+                var scriptElement = document.createElement('script');
+                scriptElement.src = 'https://public.tableau.com/javascripts/api/viz_v1.js';
+                vizElement.parentNode.insertBefore(scriptElement, vizElement);
+            </script>
+        </div>
+
+        <!-- WEB APP SECTION -->
+        <div class="content-section" id="webapp">
+            <h2>Sky World — 3D Flight Combat Game</h2>
+            <p>
+                I built a 3D aerial combat game entirely in JavaScript — no game engine, no libraries.
+                Dodge enemy fighters, barrel roll through clouds, and shoot your way up the leaderboard.
+                The whole thing runs in the browser.
+            </p>
+            <p>
+                <a href="game.html" style="display: inline-block; background-color: #c9a84c; color: #1a1a2e; padding: 12px 28px; text-decoration: none; font-family: Arial, sans-serif; font-weight: bold; letter-spacing: 1px; border-radius: 3px; margin-top: 6px;">
+                    Play Sky World &rarr;
+                </a>
+            </p>
+        </div>
+
+    </div>
+    <!-- end #main-content -->
+
+    <!-- Footer -->
+    <footer id="page-footer">
+        <p>
+            Back to my professional site:
+            <a href="index.html">Home</a> &nbsp;|&nbsp;
+            <a href="about.html">About</a> &nbsp;|&nbsp;
+        </p>
+        <p>Copyright &copy; Kai Rinne 2026</p>
+    </footer>
+
+</body>
+</html>
